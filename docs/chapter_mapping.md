@@ -35,7 +35,9 @@
 | **Vulnerability self-scan** (§6.2) | `security/selfscan.py` | Checks §6.2 checklist: setuid, dir perms, PATH, checksum changes. |
 | **Signature-based detection** (§6.3) | `signals/yara_signatures.py` | YARA rule scan → known family signatures. |
 | **Anomaly detection** (§6.3) | `signals/pe_heuristics.py` | Entropy/packer/import/section anomalies → deviation from normal. |
-| **Bayes P(I\|A)** (§6.3) | `core/verdict.py:bayes_pia()` | Computes P(I\|A) from true/false-alarm rates. Textbook example + Ex 15.15 as tests. |
+| **Bayes P(I\|A)** (§6.3) | `core/verdict.py:bayes_pia()` + `signals/scorer.py` | Computes P(I\|A) from true/false-alarm rates. Since v0.2 it is attached to every alarm, using the `bayes:` rates in policy.yaml, and shown in all reports. |
+| **Anomaly detection on strings** (§6.3) | `signals/strings_ioc.py` | Extracts printable strings and flags URLs, IPs, Run-key persistence, ransom notes and suspicious command lines. Runs in its own `ioc_signal` domain (READ `sample_file` only). |
+| **Behaviour signatures** (§6.3) | `data/rules/pesentinel_generic.yar` | Severity-tagged YARA rules (injection, shadow-copy deletion, encoded PowerShell, Run keys). Severity drives the verdict. |
 | **Tripwire integrity** (§6.4) | `security/integrity.py` | `IntegrityDB`: baseline of SHA-256 signatures. Detects added/deleted/changed/shrinking files. |
 | **Audit logging** (§6.5) | `security/audit.py:JsonlAuditSink` | Append-only JSONL of every access decision + auth event. `is_strange_hour()` anomaly hook. |
 | **Egress firewall** (§7) | `security/firewall.py:EgressFirewall` | Allow-list of (host, port, scheme) from policy. NETWORK_CALL routes through it. |

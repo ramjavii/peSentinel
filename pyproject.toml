@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pesentinel"
-version = "0.1.0"
+version = "0.2.0"
 description = "Windows-PE malware analyzer with an OS protection + security core (Ch.14/15)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -48,6 +48,7 @@ select = ["E", "F", "I", "UP", "B", "SIM"]
 # HTML/CSS/SVG templates read better unwrapped
 "src/pesentinel/core/html_report.py" = ["E501"]
 "src/pesentinel/web/server.py" = ["E501"]
+"scripts/build_site.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
