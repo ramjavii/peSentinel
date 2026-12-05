@@ -8,6 +8,25 @@ from pesentinel.core.verdict import SignalResult
 from pesentinel.protection.kernel import ProtectionKernel
 from pesentinel.protection.types import Verdict
 
+# Rule severity (from the rule's ``meta`` block) -> (verdict, confidence).
+# A rule without a severity is treated as high, which keeps the original
+# "any match is malicious" behaviour for plain family signatures.
+_SEVERITY_VERDICT = {
+    "critical": (Verdict.MALICIOUS, 0.9),
+    "high": (Verdict.MALICIOUS, 0.85),
+    "medium": (Verdict.SUSPICIOUS, 0.6),
+    "low": (Verdict.SUSPICIOUS, 0.4),
+}
+
+
+def _verdict_for_severities(severities: list[str]) -> tuple[Verdict, float]:
+    best = (Verdict.SUSPICIOUS, 0.0)
+    for sev in severities:
+        cand = _SEVERITY_VERDICT.get(sev, _SEVERITY_VERDICT["high"])
+        if cand[1] > best[1]:
+            best = cand
+    return best
+
 
 class YaraSignaturesSignal:
     """Signature-based detection signal (Ch.15 §6.3).
@@ -66,10 +85,27 @@ class YaraSignaturesSignal:
                 reason="no YARA rules matched",
             )
         families = [m.rule for m in matches]
+        verdict, confidence = _verdict_for_severities(
+            [str(m.meta.get("severity", "high")).lower() for m in matches]
+        )
+        details = {
+            "matches": [
+                {
+                    "rule": m.rule,
+                    "namespace": m.namespace,
+                    "family": str(m.meta.get("family", "")),
+                    "severity": str(m.meta.get("severity", "")),
+                    "description": str(m.meta.get("description", "")),
+                    "attack": str(m.meta.get("attack", "")),
+                }
+                for m in matches
+            ]
+        }
         return SignalResult(
             signal_name=self.name,
-            verdict=Verdict.MALICIOUS,
-            confidence=0.85,
+            verdict=verdict,
+            confidence=confidence,
             evidence=[f"matched_rules={','.join(families)}"],
             reason=f"matched {len(matches)} YARA rule(s)",
+            details=details,
         )

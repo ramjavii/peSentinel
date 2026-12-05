@@ -13,6 +13,7 @@ def test_signal_result_to_dict() -> None:
         "confidence": 0.9,
         "evidence": ["sha256=abc"],
         "reason": "found",
+        "details": {},
     }
 
 

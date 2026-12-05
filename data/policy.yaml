@@ -27,6 +27,9 @@ domains:
   heuristic_signal:
     rights:
       sample_file: [READ]
+  ioc_signal:
+    rights:
+      sample_file: [READ]
   reporter:
     rights:
       reports_dir: [WRITE]
@@ -37,7 +40,7 @@ domains:
       baseline_db: [WRITE]
 
 roles:
-  Scanner: [pipeline_core, hash_signal, yara_signal, heuristic_signal]
+  Scanner: [pipeline_core, hash_signal, yara_signal, heuristic_signal, ioc_signal]
   ReputationLookup: [hash_signal]
   Reporter: [reporter]
   Admin: [admin]
@@ -46,6 +49,7 @@ scoring:
   hash_reputation: 0.40
   yara: 0.35
   heuristics: 0.25
+  iocs: 0.20
   malicious_threshold: 0.60
   suspicious_threshold: 0.30
 
@@ -61,4 +65,6 @@ auth:
   max_attempts: 3
 
 bayes:
-  assumed_intrusion_rate: 0.00002
+  assumed_intrusion_rate: 0.00002   # P(I): prior that a scanned file is malware
+  detection_rate: 0.95              # P(A|I): true-alarm rate
+  false_alarm_rate: 0.0001          # P(A|~I): false-alarm rate
