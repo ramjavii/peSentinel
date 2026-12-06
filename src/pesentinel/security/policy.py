@@ -29,6 +29,7 @@ class ScoringConfig:
     hash_reputation: float = 0.40
     yara: float = 0.35
     heuristics: float = 0.25
+    iocs: float = 0.20
     malicious_threshold: float = 0.60
     suspicious_threshold: float = 0.30
 
@@ -51,6 +52,8 @@ class PolicyConfig:
     firewall_allow: list[FirewallEntry]
     auth: AuthConfig
     bayes_assumed_intrusion_rate: float = 0.00002
+    bayes_detection_rate: float = 0.95
+    bayes_false_alarm_rate: float = 0.0001
 
 
 def load_policy(path: Path) -> PolicyConfig:
@@ -64,6 +67,7 @@ def load_policy(path: Path) -> PolicyConfig:
         hash_reputation=scoring_raw.get("hash_reputation", 0.40),
         yara=scoring_raw.get("yara", 0.35),
         heuristics=scoring_raw.get("heuristics", 0.25),
+        iocs=scoring_raw.get("iocs", 0.20),
         malicious_threshold=scoring_raw.get("malicious_threshold", 0.60),
         suspicious_threshold=scoring_raw.get("suspicious_threshold", 0.30),
     )
@@ -78,7 +82,8 @@ def load_policy(path: Path) -> PolicyConfig:
         code_book_size=auth_raw.get("code_book_size", 100),
         max_attempts=auth_raw.get("max_attempts", 3),
     )
-    bayes_rate = raw.get("bayes", {}).get("assumed_intrusion_rate", 0.00002)
+    bayes_raw = raw.get("bayes", {}) or {}
+    bayes_rate = bayes_raw.get("assumed_intrusion_rate", 0.00002)
     return PolicyConfig(
         objects=objects,
         domains=domains,
@@ -87,6 +92,8 @@ def load_policy(path: Path) -> PolicyConfig:
         firewall_allow=firewall,
         auth=auth,
         bayes_assumed_intrusion_rate=bayes_rate,
+        bayes_detection_rate=bayes_raw.get("detection_rate", 0.95),
+        bayes_false_alarm_rate=bayes_raw.get("false_alarm_rate", 0.0001),
     )
 
 

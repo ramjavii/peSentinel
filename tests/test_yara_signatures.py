@@ -45,3 +45,11 @@ def test_yara_empty_rules_dir(kernel: ProtectionKernel, tmp_path: Path) -> None:
     with kernel.enter_domain("yara_signal"):
         result = sig.analyze(sample)
     assert result.verdict == Verdict.BENIGN
+
+
+def test_generic_rule_severity_maps_to_suspicious(tmp_path: Path) -> None:
+    from pesentinel.signals.yara_signatures import _verdict_for_severities
+
+    assert _verdict_for_severities(["low"])[0] == Verdict.SUSPICIOUS
+    assert _verdict_for_severities(["low", "high"])[0] == Verdict.MALICIOUS
+    assert _verdict_for_severities(["unknown-level"])[0] == Verdict.MALICIOUS

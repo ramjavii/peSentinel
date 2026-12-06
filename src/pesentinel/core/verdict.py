@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import dataclasses
+from typing import Any
 
 from pesentinel.protection.types import Verdict
 
@@ -14,6 +15,9 @@ class SignalResult:
     confidence: float
     evidence: list[str]
     reason: str = ""
+    # Structured, signal-specific data (section table, imports, IOCs...)
+    # used by the visual reports. Optional so older signals still work.
+    details: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -22,6 +26,7 @@ class SignalResult:
             "confidence": self.confidence,
             "evidence": list(self.evidence),
             "reason": self.reason,
+            "details": self.details,
         }
 
 
@@ -35,14 +40,31 @@ class AggregatedVerdict:
     bayes_pia: float | None = None
     sample_path: str = ""
     sha256: str = ""
+    score: float = 0.0
+    # File metadata (size, md5, type...) filled in by the pipeline.
+    file_info: dict[str, Any] = dataclasses.field(default_factory=dict)
+    # MITRE ATT&CK techniques inferred from the signal evidence.
+    techniques: list[dict[str, str]] = dataclasses.field(default_factory=list)
+    scanned_at: str = ""
+
+    def signal(self, name: str) -> SignalResult | None:
+        """Return the result of the signal called ``name`` if it ran."""
+        for r in self.signal_results:
+            if r.signal_name == name:
+                return r
+        return None
 
     def to_dict(self) -> dict[str, object]:
         return {
             "final_verdict": self.final_verdict.value,
             "confidence": self.confidence,
+            "score": self.score,
             "sha256": self.sha256,
             "sample_path": self.sample_path,
+            "scanned_at": self.scanned_at,
+            "file_info": self.file_info,
             "signals": [r.to_dict() for r in self.signal_results],
+            "techniques": list(self.techniques),
             "bayes_pia": self.bayes_pia,
         }
 

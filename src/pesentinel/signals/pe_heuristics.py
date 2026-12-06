@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pefile
@@ -26,6 +27,13 @@ _SUSPICIOUS_IMPORTS = {
     "URLDownloadToFile",
     "IsDebuggerPresent",
     "CheckRemoteDebuggerPresent",
+    "SetWindowsHookEx",
+    "GetAsyncKeyState",
+    "RegSetValueEx",
+    "CreateService",
+    "AdjustTokenPrivileges",
+    "ShellExecute",
+    "WinExec",
 }
 _ANOMALOUS_SECTION_NAMES = {
     ".text",
@@ -51,6 +59,8 @@ class PEFeatures:
     max_section_entropy: float = 0.0
     entropy_anomaly: bool = False
     section_name_anomaly: bool = False
+    imports: dict[str, list[str]] = field(default_factory=dict)
+    compile_time: str = ""
 
 
 def _entropy(data: bytes) -> float:
@@ -63,6 +73,24 @@ def _entropy(data: bytes) -> float:
     return -sum((c / length) * math.log2(c / length) for c in counts.values())
 
 
+def normalize_api_name(name: str) -> str:
+    """Strip the ANSI/Unicode suffix Win32 adds to many APIs.
+
+    ``InternetOpenA`` and ``InternetOpenW`` are the same API as far as
+    behaviour goes, so both should match ``InternetOpen``.
+    """
+    if len(name) > 2 and name[-1] in "AW" and name[-2].islower():
+        return name[:-1]
+    return name
+
+
+def _compile_time(pe: pefile.PE) -> str:
+    stamp = int(getattr(pe.FILE_HEADER, "TimeDateStamp", 0) or 0)
+    if stamp <= 0:
+        return ""
+    return datetime.fromtimestamp(stamp, tz=UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
 def _extract_features(pe: pefile.PE) -> PEFeatures:
     feats = PEFeatures(is_pe=True)
     machine = pe.FILE_HEADER.Machine
@@ -71,6 +99,7 @@ def _extract_features(pe: pefile.PE) -> PEFeatures:
     )
     subsys = getattr(pe.OPTIONAL_HEADER, "Subsystem", 0)
     feats.subsystem = {1: "NATIVE", 2: "GUI", 3: "CONSOLE"}.get(subsys, str(subsys))
+    feats.compile_time = _compile_time(pe)
     try:
         feats.imphash = pe.get_imphash()
     except Exception:
@@ -115,9 +144,14 @@ def _extract_features(pe: pefile.PE) -> PEFeatures:
 
     try:
         for entry in pe.DIRECTORY_ENTRY_IMPORT:
+            dll = entry.dll.decode("ascii", errors="replace") if entry.dll else "?"
+            funcs = feats.imports.setdefault(dll.lower(), [])
             for imp in entry.imports:
                 iname = imp.name.decode("ascii", errors="replace") if imp.name else ""
-                if iname in _SUSPICIOUS_IMPORTS:
+                if not iname:
+                    iname = f"ordinal_{imp.ordinal}"
+                funcs.append(iname)
+                if normalize_api_name(iname) in _SUSPICIOUS_IMPORTS:
                     feats.suspicious_imports.append(iname)
     except AttributeError:
         pass
@@ -181,12 +215,16 @@ class PEHeuristicsSignal:
             verdict = Verdict.BENIGN
             confidence = 0.5
             reason = "no significant anomalies"
+        details = asdict(feats)
+        details["anomaly_score"] = score
+        details["entropy_threshold"] = _HIGH_ENTROPY_THRESHOLD
         return SignalResult(
             signal_name=self.name,
             verdict=verdict,
             confidence=confidence,
             evidence=evidence,
             reason=reason,
+            details=details,
         )
 
     @requires_capability("sample_file", Right.READ)

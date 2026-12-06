@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import struct
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import pefile
@@ -111,6 +111,7 @@ class WindowsModelSignal:
             confidence=confidence,
             evidence=evidence,
             reason=reason,
+            details=asdict(wsm),
         )
 
     @requires_capability("sample_file", Right.READ)

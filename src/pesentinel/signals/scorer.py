@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pesentinel.core.verdict import AggregatedVerdict, SignalResult
+from pesentinel.core.verdict import AggregatedVerdict, SignalResult, bayes_pia
 from pesentinel.protection.types import Verdict
 from pesentinel.security.policy import PolicyConfig
 
@@ -15,6 +15,7 @@ _WEIGHT_KEYS = {
     "hash_reputation": "hash_reputation",
     "yara_signatures": "yara",
     "pe_heuristics": "heuristics",
+    "strings_ioc": "iocs",
 }
 
 
@@ -63,10 +64,23 @@ def aggregate(
         final = Verdict.SUSPICIOUS
 
     confidence = min(score / mal_thresh if mal_thresh > 0 else 0.0, 1.0)
+
+    # Base-rate context (Ch.15 §6.3): even a good detector raising an
+    # alarm on a rare event is often a false alarm. Only meaningful
+    # when we actually raised an alarm.
+    pia: float | None = None
+    if final != Verdict.BENIGN:
+        pia = bayes_pia(
+            policy.bayes_assumed_intrusion_rate,
+            policy.bayes_detection_rate,
+            policy.bayes_false_alarm_rate,
+        )
     return AggregatedVerdict(
         final_verdict=final,
         confidence=confidence,
         signal_results=results,
+        bayes_pia=pia,
         sample_path=sample_path,
         sha256=sha256,
+        score=score,
     )

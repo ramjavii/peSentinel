@@ -33,6 +33,42 @@ OS/
 
 ## Changelog
 
+### 2026-12-05 — v0.2: visual reports, dashboard, new signals
+- `feat(signals)`: `strings_ioc.py` IOC signal in a new least-privilege
+  `ioc_signal` domain; `attack_mapping.py` maps evidence to MITRE ATT&CK.
+- `feat(signals)`: YARA verdict follows rule `severity`; new
+  `data/rules/pesentinel_generic.yar` behaviour rules.
+- `feat(core)`: `SignalResult.details` (structured data per signal),
+  `AggregatedVerdict.file_info/techniques/score/scanned_at`,
+  `core/fileinfo.py` (hashes, type, entropy, byte histogram). Bayes P(I|A)
+  now computed for every alarm.
+- `feat(core)`: richer Rich terminal report + batch summary;
+  `core/html_report.py` self-contained HTML report with inline SVG charts.
+- `feat(web)`: `web/server.py` dashboard on stdlib `http.server`
+  (`pesentinel serve`), JSON API at `/api/scan`.
+- `feat(demo)`: `demo/pe_builder.py` + `demo/samples.py` build harmless
+  synthetic PEs (`pesentinel demo`).
+- `ci`: GitHub Actions for lint/types/tests/Docker, Pages demo site
+  (`scripts/build_site.py`). `Dockerfile` added.
+- No new runtime dependencies.
+
+```
+Dockerfile, .dockerignore
+.github/workflows/{ci.yml,pages.yml}
+scripts/{build_site.py,terminal_capture.py}
+docs/assets/                 # banner, logo, screenshots
+data/rules/pesentinel_generic.yar
+src/pesentinel/
+  cli.py                     # + --html, demo, serve
+  core/{fileinfo.py,html_report.py,report.py,pipeline.py,verdict.py}
+  signals/{strings_ioc.py,attack_mapping.py,scorer.py,yara_signatures.py,
+           pe_heuristics.py,windows_model.py}
+  demo/{pe_builder.py,samples.py}
+  web/server.py
+tests/{test_strings_ioc,test_attack_mapping,test_demo_samples,
+       test_html_report,test_web_server}.py
+```
+
 ### 2026-06-19 — Stage 7 delivered
 - `feat(cli)`: batch scan subcommand with Rich progress bar.
 - `feat(docs)`: chapter_mapping.md — cross-reference every Ch.14/15
